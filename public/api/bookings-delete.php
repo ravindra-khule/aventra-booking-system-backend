@@ -96,6 +96,21 @@ try {
     }
     
     $conn->commit();
+    
+    // Fire lifecycle notifications (best-effort - never break the delete response)
+    $emailsSent = 0;
+    if (function_exists('notifyBookingEvent')) {
+        try {
+            $notifySummary = notifyBookingEvent($conn, 'booking_cancelled_client', $id);
+            $emailsSent = $notifySummary['sent'] ?? 0;
+            cancelBookingReminders($conn, $id);
+        } catch (Throwable $e) {
+            if (function_exists('debugLog')) {
+                debugLog('BOOKING_DELETE_NOTIFY_FAILED', ['booking' => $id, 'error' => $e->getMessage()]);
+            }
+        }
+    }
+    
     $conn->close();
     
     sendJSON([

@@ -137,6 +137,7 @@ try {
         sendJSON([
             'success' => false,
             'error' => $result['error'] ?? 'Failed to send email',
+            'debug' => $result['debug'] ?? null,
         ], $code);
     }
 

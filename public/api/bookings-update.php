@@ -72,7 +72,7 @@ try {
     $conn->begin_transaction();
     
     // Check if booking exists
-    $checkSql = "SELECT id, status, tour_id, number_of_people FROM bookings WHERE id = ? AND deleted_at IS NULL";
+    $checkSql = "SELECT id, status, payment_status, departure_date, tour_id, number_of_people FROM bookings WHERE id = ? AND deleted_at IS NULL";
     $checkStmt = $conn->prepare($checkSql);
     $checkStmt->bind_param('i', $bookingId);
     $checkStmt->execute();
@@ -179,6 +179,64 @@ try {
     $getResult = $getStmt->get_result();
     $updatedBooking = $getResult->fetch_assoc();
     $getStmt->close();
+    
+    // Fire lifecycle notifications (best-effort - never break the update response)
+    $emailsSent = 0;
+    if (function_exists('notifyBookingEvent')) {
+        try {
+            $oldStatus = $existingBooking['status'];
+            $oldPaymentStatus = $existingBooking['payment_status'] ?? '';
+            $oldDeparture = $existingBooking['departure_date'] ?? null;
+            $extra = ['reason' => $body['reason'] ?? ($body['notes'] ?? '')];
+            $fired = []; // dedupe events fired more than once per request
+            
+            if ($status && $status !== $oldStatus) {
+                if ($status === 'confirmed') {
+                    $s = notifyBookingEvent($conn, 'booking_approved', $bookingId, $extra);
+                    $emailsSent += $s['sent'] ?? 0;
+                    scheduleBookingReminders($conn, $bookingId);
+                } elseif ($status === 'cancelled') {
+                    $event = $rejected ? 'booking_rejected'
+                        : ($cancelledBy === 'customer' ? 'booking_cancelled_user' : 'booking_cancelled_client');
+                    $s = notifyBookingEvent($conn, $event, $bookingId, $extra);
+                    $emailsSent += $s['sent'] ?? 0;
+                    cancelBookingReminders($conn, $bookingId);
+                } elseif ($status === 'completed') {
+                    $s = notifyBookingEvent($conn, 'booking_completed', $bookingId, $extra);
+                    $emailsSent += $s['sent'] ?? 0;
+                } elseif ($status === 'refunded') {
+                    $s = notifyBookingEvent($conn, 'payment_refunded', $bookingId, $extra);
+                    $emailsSent += $s['sent'] ?? 0;
+                    $fired[] = 'payment_refunded';
+                    cancelBookingReminders($conn, $bookingId);
+                }
+            }
+            
+            if ($paymentStatus && $paymentStatus !== $oldPaymentStatus) {
+                if ($paymentStatus === 'paid') {
+                    $s = notifyBookingEvent($conn, 'payment_success', $bookingId, $extra);
+                    $emailsSent += $s['sent'] ?? 0;
+                } elseif ($paymentStatus === 'refunded' && !in_array('payment_refunded', $fired, true)) {
+                    $s = notifyBookingEvent($conn, 'payment_refunded', $bookingId, $extra);
+                    $emailsSent += $s['sent'] ?? 0;
+                }
+            }
+            
+            // Reschedule notification when the departure date actually changed
+            if ($departureDate && $oldDeparture && $departureDate !== $oldDeparture) {
+                $s = notifyBookingEvent($conn, 'booking_rescheduled', $bookingId, [
+                    'previousDate' => $oldDeparture,
+                    'newDate' => $departureDate,
+                ]);
+                $emailsSent += $s['sent'] ?? 0;
+                scheduleBookingReminders($conn, $bookingId); // re-queue reminders for the new date
+            }
+        } catch (Throwable $e) {
+            if (function_exists('debugLog')) {
+                debugLog('BOOKING_UPDATE_NOTIFY_FAILED', ['booking' => $bookingId, 'error' => $e->getMessage()]);
+            }
+        }
+    }
     
     $conn->close();
     

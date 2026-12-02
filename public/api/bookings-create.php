@@ -335,6 +335,21 @@ try {
         $itemStmt->close();
         
         $conn->commit();
+        
+        // Fire lifecycle notifications (best-effort - never break the booking response)
+        $emailsSent = 0;
+        if (function_exists('notifyBookingEvent')) {
+            try {
+                $notifySummary = notifyBookingEvent($conn, 'booking_created', $bookingId);
+                $emailsSent = $notifySummary['sent'] ?? 0;
+                scheduleBookingReminders($conn, $bookingId);
+            } catch (Throwable $e) {
+                if (function_exists('debugLog')) {
+                    debugLog('BOOKING_CREATE_NOTIFY_FAILED', ['booking' => $bookingId, 'error' => $e->getMessage()]);
+                }
+            }
+        }
+        
         $conn->close();
         
         sendJSON([
@@ -342,6 +357,7 @@ try {
             'message' => 'Booking created successfully',
             'data' => [
                 'id' => (string) $bookingId,
+                'emailsSent' => $emailsSent,
                 'bookingReference' => $bookingReference,
                 'tourId' => (string) $tourId,
                 'customerId' => (string) $customerId,

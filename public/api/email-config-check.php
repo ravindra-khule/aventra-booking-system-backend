@@ -59,6 +59,22 @@ try {
         $envSet[$e] = getenv($e) !== false && getenv($e) !== '';
     }
 
+    // Live TCP reachability probe to the resolved host:port
+    $probe = 'skipped (no host/port)';
+    if ($config['host'] !== '' && (int) $config['port'] > 0) {
+        $remote = ((int) $config['port'] === 465 ? 'ssl://' : 'tcp://') . $config['host'];
+        $errno = 0;
+        $errstr = '';
+        $sock = @fsockopen($remote, (int) $config['port'], $errno, $errstr, 10);
+        if ($sock) {
+            $banner = @fgets($sock, 256);
+            fclose($sock);
+            $probe = 'reachable' . ($banner ? ' - banner: ' . trim($banner) : '');
+        } else {
+            $probe = "unreachable: {$errstr} ({$errno})";
+        }
+    }
+
     sendJSON([
         'success' => true,
         'data' => [
@@ -81,6 +97,7 @@ try {
             'settings_table_exists' => $tableExists,
             'db_settings' => $dbRows,
             'env_vars_set' => $envSet,
+            'smtp_connection_probe' => $probe,
             'hint' => $config['configured']
                 ? 'SMTP is configured - test emails should send for real.'
                 : 'Fill smtp_username + smtp_password + from_email in Settings > Email, or set SMTP_* env vars / .env.',

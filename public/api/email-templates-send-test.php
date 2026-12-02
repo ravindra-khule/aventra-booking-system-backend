@@ -70,8 +70,6 @@ try {
     $sendResult = sendSmtpEmail($conn, $testEmail, $subject, $htmlContent, $textContent);
     $result = $sendResult['success'];
 
-    $result = @mail($testEmail, $subject, $htmlContent, implode("\r\n", $headers));
-
     $now = date('Y-m-d H:i:s');
     $createdBy = $body['createdBy'] ?? 'system';
 
@@ -96,7 +94,17 @@ try {
         ]);
     }
 
-    // Mail transport unavailable (e.g. local Docker without MTA) - save the
+    // SMTP is configured but the send failed - surface the real error so the
+    // UI shows why (bad credentials, wrong port, host unreachable, etc.)
+    if (!empty($sendResult['configured'])) {
+        sendJSON([
+            'success' => false,
+            'error' => 'SMTP send failed: ' . ($sendResult['error'] ?? 'Unknown error'),
+            'debug' => $sendResult['debug'] ?? null,
+        ], 502);
+    }
+
+    // SMTP not configured (e.g. local Docker without MTA) - save the
     // rendered email to disk so it can still be inspected, and log it.
     $emailsDir = __DIR__ . '/../../storage/emails';
     if (!is_dir($emailsDir)) {
@@ -128,7 +136,7 @@ try {
         ]
     ]);
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
     debugLog('Email Template Send Test Error', ['error' => $e->getMessage()]);
     sendJSON(['success' => false, 'error' => $e->getMessage()], 500);
 }

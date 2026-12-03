@@ -126,7 +126,7 @@ try {
         ['Notification', 'notify_client_enabled', '1', 'boolean', 'Send lifecycle emails to the client/business', 0, 0],
         ['Notification', 'notify_admin_enabled', '0', 'boolean', 'Send lifecycle emails to the admin', 0, 0],
         ['Notification', 'client_notification_email', '', 'email', 'Client/business notification email (defaults to Company email)', 0, 0],
-        ['Notification', 'disabled_events', 'booking_cancelled_user,booking_cancelled_client,booking_rescheduled,booking_reminder', 'string', 'Lifecycle events that never send email (comma separated)', 0, 0],
+        ['Notification', 'disabled_events', '', 'string', 'Lifecycle events that never send email (comma separated)', 0, 0],
         
         // System
         ['System', 'site_name', 'Swett Booking System', 'string', 'Application name', 0, 1],

@@ -22,6 +22,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once __DIR__ . '/../../config.php';
 require_once __DIR__ . '/group-helpers.php';
+require_once __DIR__ . '/../../lib/AuthMiddleware.php';
+
+// Deleting records is restricted to Super Admin only
+AuthMiddleware::verifyTokenWithRole(['SUPER_ADMIN']);
 
 try {
     if ($_SERVER['REQUEST_METHOD'] !== 'DELETE' && $_SERVER['REQUEST_METHOD'] !== 'POST') {

@@ -336,6 +336,10 @@ function scheduleBookingReminders($conn, $bookingId) {
     if (!$booking || empty($booking['departure_date'])) {
         return;
     }
+    // Never queue reminders for bookings that are no longer active
+    if (in_array($booking['status'] ?? '', ['cancelled', 'refunded'], true)) {
+        return;
+    }
     $departure = strtotime($booking['departure_date']);
     if (!$departure) {
         return;

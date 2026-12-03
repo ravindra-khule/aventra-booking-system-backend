@@ -110,7 +110,7 @@ try {
         ['Notification', 'notify_client_enabled', '1', 'boolean', 'Send lifecycle emails to the client/business', true],
         ['Notification', 'notify_admin_enabled', '0', 'boolean', 'Send lifecycle emails to the admin', true],
         ['Notification', 'client_notification_email', '', 'email', 'Client/business notification email', true],
-        ['Notification', 'disabled_events', 'booking_cancelled_user,booking_cancelled_client,booking_rescheduled,booking_reminder', 'string', 'Lifecycle events that never send email', true],
+        ['Notification', 'disabled_events', '', 'string', 'Lifecycle events that never send email', true],
         
         // System Settings (9)
         ['System', 'timezone', 'Europe/Stockholm', 'string', 'Application timezone', true],

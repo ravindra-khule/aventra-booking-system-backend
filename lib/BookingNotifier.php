@@ -61,6 +61,8 @@ function getNotificationSettings($conn) {
         'booking_reminder_days'   => '7,3,1',
         'booking_reminder_hours'  => '24',
         'disabled_events'         => '',
+        'invoice_email_enabled'   => '1',
+        'invoice_partial_enabled' => '1',
         'company_name'  => 'Aventra Booking',
         'company_email' => '',
         'language'      => 'en',

@@ -8,6 +8,7 @@
  *   - STARTTLS on port 587
  *   - AUTH LOGIN authentication
  *   - HTML + plain text (multipart/alternative)
+ *   - File attachments (multipart/mixed, base64)
  *   - UTF-8 subjects and sender names
  */
 
@@ -46,9 +47,11 @@ class SmtpMailer {
      * @param string      $html     HTML body
      * @param string|null $text     Optional plain-text alternative
      * @param string|null $replyTo  Optional Reply-To address
+     * @param array       $attachments Optional list of
+     *        ['filename'=>string, 'contentType'=>string, 'data'=>binary-string]
      * @return bool
      */
-    public function send($from, $fromName, $to, $subject, $html, $text = null, $replyTo = null) {
+    public function send($from, $fromName, $to, $subject, $html, $text = null, $replyTo = null, $attachments = []) {
         try {
             if (!$this->connect()) {
                 return false;
@@ -73,7 +76,7 @@ class SmtpMailer {
                 return false;
             }
 
-            $message = $this->buildMessage($from, $fromName, $to, $subject, $html, $text, $replyTo);
+            $message = $this->buildMessage($from, $fromName, $to, $subject, $html, $text, $replyTo, $attachments);
 
             fwrite($this->socket, $message . "\r\n.\r\n");
             if (!$this->expectResponse([250])) {
@@ -187,7 +190,7 @@ class SmtpMailer {
         return true;
     }
 
-    private function buildMessage($from, $fromName, $to, $subject, $html, $text, $replyTo) {
+    private function buildMessage($from, $fromName, $to, $subject, $html, $text, $replyTo, $attachments = []) {
         $boundary = '=_AventraMail_' . md5(uniqid((string) mt_rand(), true));
         $messageId = '<' . md5(uniqid((string) mt_rand(), true)) . '@' . $this->getDomain($from) . '>';
 
@@ -202,9 +205,10 @@ class SmtpMailer {
             $headers[] = 'Reply-To: <' . $replyTo . '>';
         }
 
+        // The "content part" = the message body (plain+html alternative or html only)
         if ($text !== null && $text !== '') {
-            $headers[] = 'Content-Type: multipart/alternative; boundary="' . $boundary . '"';
-            $body = "--{$boundary}\r\n"
+            $contentPartHeaders = 'Content-Type: multipart/alternative; boundary="' . $boundary . '"';
+            $contentPartBody = "--{$boundary}\r\n"
                 . "Content-Type: text/plain; charset=UTF-8\r\n"
                 . "Content-Transfer-Encoding: base64\r\n\r\n"
                 . chunk_split(base64_encode($text))
@@ -214,9 +218,31 @@ class SmtpMailer {
                 . chunk_split(base64_encode($html))
                 . "--{$boundary}--";
         } else {
-            $headers[] = 'Content-Type: text/html; charset=UTF-8';
-            $headers[] = 'Content-Transfer-Encoding: base64';
-            $body = chunk_split(base64_encode($html));
+            $contentPartHeaders = "Content-Type: text/html; charset=UTF-8\r\n"
+                . "Content-Transfer-Encoding: base64";
+            $contentPartBody = chunk_split(base64_encode($html));
+        }
+
+        if (!empty($attachments)) {
+            // Wrap the content part + attachments in a multipart/mixed message
+            $mixed = '=_AventraMixed_' . md5(uniqid((string) mt_rand(), true));
+            $headers[] = 'Content-Type: multipart/mixed; boundary="' . $mixed . '"';
+            $body = "--{$mixed}\r\n" . $contentPartHeaders . "\r\n\r\n" . $contentPartBody . "\r\n";
+
+            foreach ($attachments as $att) {
+                $name = preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($att['filename'] ?? 'attachment'));
+                $type = (string) ($att['contentType'] ?? 'application/octet-stream');
+                $data = (string) ($att['data'] ?? '');
+                $body .= "--{$mixed}\r\n"
+                    . "Content-Type: {$type}; name=\"{$name}\"\r\n"
+                    . "Content-Transfer-Encoding: base64\r\n"
+                    . "Content-Disposition: attachment; filename=\"{$name}\"\r\n\r\n"
+                    . chunk_split(base64_encode($data));
+            }
+            $body .= "--{$mixed}--";
+        } else {
+            $headers[] = $contentPartHeaders;
+            $body = $contentPartBody;
         }
 
         $message = implode("\r\n", $headers) . "\r\n\r\n" . $body;

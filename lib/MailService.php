@@ -99,9 +99,11 @@ function getEmailConfig($conn = null) {
  * @param string      $subject Subject
  * @param string      $html    HTML body
  * @param string|null $text    Optional plain-text version
+ * @param array       $attachments Optional attachments, each
+ *        ['filename'=>string, 'contentType'=>string, 'data'=>binary-string]
  * @return array{success:bool,error?:string,configured:bool,debug?:array}
  */
-function sendSmtpEmail($conn, $to, $subject, $html, $text = null) {
+function sendSmtpEmail($conn, $to, $subject, $html, $text = null, $attachments = []) {
     $config = getEmailConfig($conn);
 
     if (!$config['configured']) {
@@ -122,7 +124,8 @@ function sendSmtpEmail($conn, $to, $subject, $html, $text = null) {
         $subject,
         $html,
         $text,
-        $config['reply_to'] ?: null
+        $config['reply_to'] ?: null,
+        $attachments
     );
 
     if (!$ok) {

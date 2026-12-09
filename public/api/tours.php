@@ -45,7 +45,10 @@ try {
                 currency,
                 difficulty,
                 available_spots,
-                max_capacity
+                max_capacity,
+                seo_title,
+                seo_description,
+                seo_keywords
             FROM tours 
             WHERE status = 'active' 
             AND deleted_at IS NULL
@@ -74,7 +77,10 @@ try {
             'currency' => $row['currency'],
             'difficulty' => $row['difficulty'],
             'availableSpots' => (int) $row['available_spots'],
-            'maxCapacity' => (int) $row['max_capacity']
+            'maxCapacity' => (int) $row['max_capacity'],
+            'seoTitle' => $row['seo_title'],
+            'seoDescription' => $row['seo_description'],
+            'seoKeywords' => $row['seo_keywords'] ? explode(',', $row['seo_keywords']) : []
         ];
     }
     

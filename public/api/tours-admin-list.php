@@ -40,6 +40,8 @@ try {
                 t.location,
                 t.country,
                 t.region,
+                t.guide_id,
+                g.name AS guide_name,
                 t.next_date,
                 t.duration_days,
                 t.price,
@@ -49,10 +51,14 @@ try {
                 t.available_spots,
                 t.max_capacity,
                 t.status,
+                t.seo_title,
+                t.seo_description,
+                t.seo_keywords,
                 COUNT(b.id) AS total_bookings,
                 COALESCE(SUM(CASE WHEN b.status IN ('confirmed', 'completed') THEN b.total_price END), 0) AS revenue
             FROM tours t
-            LEFT JOIN bookings b ON b.tour_id = t.id 
+            LEFT JOIN guides g ON g.id = t.guide_id AND g.deleted_at IS NULL
+            LEFT JOIN bookings b ON b.tour_id = t.id
                 AND b.deleted_at IS NULL 
                 AND b.status != 'cancelled'
             WHERE t.deleted_at IS NULL
@@ -77,6 +83,8 @@ try {
             'location' => $row['location'],
             'country' => $row['country'],
             'region' => $row['region'],
+            'guideId' => $row['guide_id'] !== null ? (string) $row['guide_id'] : null,
+            'guideName' => $row['guide_name'],
             'nextDate' => $row['next_date'],
             'durationDays' => (int) $row['duration_days'],
             'price' => (float) $row['price'],
@@ -86,6 +94,9 @@ try {
             'availableSpots' => (int) $row['available_spots'],
             'maxCapacity' => (int) $row['max_capacity'],
             'status' => $row['status'],
+            'seoTitle' => $row['seo_title'],
+            'seoDescription' => $row['seo_description'],
+            'seoKeywords' => $row['seo_keywords'] ? explode(',', $row['seo_keywords']) : [],
             'totalBookings' => (int) $row['total_bookings'],
             'revenue' => (float) $row['revenue']
         ];

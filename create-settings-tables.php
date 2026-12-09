@@ -127,6 +127,8 @@ try {
         ['Notification', 'notify_admin_enabled', '0', 'boolean', 'Send lifecycle emails to the admin', 0, 0],
         ['Notification', 'client_notification_email', '', 'email', 'Client/business notification email (defaults to Company email)', 0, 0],
         ['Notification', 'disabled_events', '', 'string', 'Lifecycle events that never send email (comma separated)', 0, 0],
+        ['Notification', 'invoice_email_enabled', '1', 'boolean', 'Auto-send invoice emails to customers (booking created/confirmed, payment received, completed)', 0, 0],
+        ['Notification', 'invoice_partial_enabled', '1', 'boolean', 'Send invoice when a partial payment is received', 0, 0],
         
         // System
         ['System', 'site_name', 'Swett Booking System', 'string', 'Application name', 0, 1],

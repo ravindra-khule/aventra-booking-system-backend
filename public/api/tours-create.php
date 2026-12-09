@@ -61,6 +61,13 @@ try {
     $maxCapacity = (int) $body['maxCapacity'];
     $availableSpots = $maxCapacity; // New tour has all spots available
     $nextDate = $body['nextDate'] ?? date('Y-m-d', strtotime('+30 days'));
+    $guideId = isset($body['guideId']) && $body['guideId'] !== '' && $body['guideId'] !== null ? (int) $body['guideId'] : null;
+    $seoTitle = $body['seoTitle'] ?? null;
+    $seoDescription = $body['seoDescription'] ?? null;
+    $seoKeywords = $body['seoKeywords'] ?? null;
+    if (is_array($seoKeywords)) {
+        $seoKeywords = implode(',', $seoKeywords);
+    }
     
     $conn = getDB();
     
@@ -95,24 +102,26 @@ try {
     
     // Insert new tour
     $insertSql = "INSERT INTO tours (
-        title, slug, image_url, short_description, description, 
-        status, price, deposit_price, currency, 
-        duration_days, difficulty, location, country, region,
-        max_capacity, available_spots, next_date
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-    
+        title, slug, image_url, short_description, description,
+        status, price, deposit_price, currency,
+        duration_days, difficulty, location, country, region, guide_id,
+        max_capacity, available_spots, next_date,
+        seo_title, seo_description, seo_keywords
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
     $insertStmt = $conn->prepare($insertSql);
-    
+
     if (!$insertStmt) {
         sendJSON(['success' => false, 'error' => 'Query prepare failed'], 500);
     }
-    
+
     $insertStmt->bind_param(
-        'ssssssddsissssiis',
+        'ssssssddsissssiiissss',
         $title, $slug, $imageUrl, $shortDescription, $description,
         $status, $price, $depositPrice, $currency,
-        $durationDays, $difficulty, $location, $country, $region,
-        $maxCapacity, $availableSpots, $nextDate
+        $durationDays, $difficulty, $location, $country, $region, $guideId,
+        $maxCapacity, $availableSpots, $nextDate,
+        $seoTitle, $seoDescription, $seoKeywords
     );
     
     if (!$insertStmt->execute()) {
@@ -126,7 +135,8 @@ try {
     $getSql = "SELECT 
         id, title, slug, image_url, short_description, description,
         status, price, deposit_price, currency, duration_days, difficulty,
-        location, country, region, max_capacity, available_spots, next_date
+        location, country, region, max_capacity, available_spots, next_date,
+        seo_title, seo_description, seo_keywords
     FROM tours WHERE id = ?";
     
     $getStmt = $conn->prepare($getSql);
@@ -159,7 +169,10 @@ try {
             'region' => $tour['region'],
             'maxCapacity' => (int) $tour['max_capacity'],
             'availableSpots' => (int) $tour['available_spots'],
-            'nextDate' => $tour['next_date']
+            'nextDate' => $tour['next_date'],
+            'seoTitle' => $tour['seo_title'],
+            'seoDescription' => $tour['seo_description'],
+            'seoKeywords' => $tour['seo_keywords'] ? explode(',', $tour['seo_keywords']) : []
         ]
     ]);
     

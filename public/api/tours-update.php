@@ -51,6 +51,12 @@ try {
     $currency = $body['currency'] ?? null;
     $maxCapacity = isset($body['maxCapacity']) ? (int) $body['maxCapacity'] : null;
     $nextDate = $body['nextDate'] ?? null;
+    $seoTitle = $body['seoTitle'] ?? null;
+    $seoDescription = $body['seoDescription'] ?? null;
+    $seoKeywords = $body['seoKeywords'] ?? null;
+    if (is_array($seoKeywords)) {
+        $seoKeywords = implode(',', $seoKeywords);
+    }
     
     if (!$id) {
         sendJSON(['success' => false, 'error' => 'Tour ID is required'], 400);
@@ -152,6 +158,13 @@ try {
         $types .= 's';
         $values[] = $region;
     }
+
+    // guideId is nullable: send null/'' to unassign
+    if (array_key_exists('guideId', $body)) {
+        $updateFields[] = "guide_id = ?";
+        $types .= 'i';
+        $values[] = ($body['guideId'] === '' || $body['guideId'] === null) ? null : (int) $body['guideId'];
+    }
     
     if ($currency !== null) {
         $updateFields[] = "currency = ?";
@@ -169,6 +182,24 @@ try {
         $updateFields[] = "next_date = ?";
         $types .= 's';
         $values[] = $nextDate;
+    }
+    
+    if ($seoTitle !== null) {
+        $updateFields[] = "seo_title = ?";
+        $types .= 's';
+        $values[] = $seoTitle;
+    }
+    
+    if ($seoDescription !== null) {
+        $updateFields[] = "seo_description = ?";
+        $types .= 's';
+        $values[] = $seoDescription;
+    }
+    
+    if ($seoKeywords !== null) {
+        $updateFields[] = "seo_keywords = ?";
+        $types .= 's';
+        $values[] = $seoKeywords;
     }
     
     if (empty($updateFields)) {
@@ -200,7 +231,8 @@ try {
     $getSql = "SELECT 
         id, title, slug, image_url, short_description, description,
         status, price, deposit_price, currency, duration_days, difficulty,
-        location, country, region, max_capacity, available_spots, next_date
+        location, country, region, max_capacity, available_spots, next_date,
+        seo_title, seo_description, seo_keywords
     FROM tours WHERE id = ?";
     
     $getStmt = $conn->prepare($getSql);
@@ -233,7 +265,10 @@ try {
             'region' => $updatedTour['region'],
             'maxCapacity' => (int) $updatedTour['max_capacity'],
             'availableSpots' => (int) $updatedTour['available_spots'],
-            'nextDate' => $updatedTour['next_date']
+            'nextDate' => $updatedTour['next_date'],
+            'seoTitle' => $updatedTour['seo_title'],
+            'seoDescription' => $updatedTour['seo_description'],
+            'seoKeywords' => $updatedTour['seo_keywords'] ? explode(',', $updatedTour['seo_keywords']) : []
         ]
     ]);
     

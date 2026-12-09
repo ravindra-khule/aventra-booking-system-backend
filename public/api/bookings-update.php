@@ -25,6 +25,10 @@ $__notifierPath = __DIR__ . '/../../lib/BookingNotifier.php';
 if (is_file($__notifierPath)) {
     require_once $__notifierPath;
 }
+$__invoicePath = __DIR__ . '/../../lib/InvoiceService.php';
+if (is_file($__invoicePath)) {
+    require_once $__invoicePath;
+}
 
 try {
     // Only allow PUT/POST requests
@@ -237,7 +241,49 @@ try {
             }
         }
     }
-    
+
+    // Auto-generate the invoice and email it to the customer when:
+    //   - the booking is confirmed (invoice created on confirmation)
+    //   - a partial payment is received (invoice shows paid + balance)
+    //   - the full payment is received
+    //   - a paid booking is completed
+    // 'invoice_sent' in Notification.disabled_events disables this.
+    // Best-effort - never breaks the update response.
+    $invoiceSent = false;
+    if (function_exists('sendInvoiceForBooking')) {
+        try {
+            $newPaymentStatus = $paymentStatus ?: ($existingBooking['payment_status'] ?? '');
+            $oldStatus = $existingBooking['status'];
+            $oldPaymentStatus = $existingBooking['payment_status'] ?? '';
+
+            $invoiceContext = null;
+            if ($status === 'confirmed' && $status !== $oldStatus) {
+                $invoiceContext = 'confirmed';
+            } elseif ($status === 'completed' && $newPaymentStatus === 'paid'
+                      && !($oldStatus === 'completed' && $oldPaymentStatus === 'paid')) {
+                $invoiceContext = 'completed';
+            } elseif ($paymentStatus === 'paid' && $paymentStatus !== $oldPaymentStatus) {
+                $invoiceContext = 'paid';
+            } elseif ($paymentStatus === 'partial' && $paymentStatus !== $oldPaymentStatus) {
+                $invoiceContext = 'partial';
+            }
+
+            if ($invoiceContext !== null && function_exists('invoiceAutoSendAllowed')
+                && !invoiceAutoSendAllowed($conn, $invoiceContext)) {
+                $invoiceContext = null;
+            }
+
+            if ($invoiceContext !== null) {
+                $invResult = sendInvoiceForBooking($conn, $bookingId, null, $invoiceContext);
+                $invoiceSent = !empty($invResult['success']);
+            }
+        } catch (Throwable $e) {
+            if (function_exists('debugLog')) {
+                debugLog('INVOICE_AUTO_SEND_FAILED', ['booking' => $bookingId, 'error' => $e->getMessage()]);
+            }
+        }
+    }
+
     $conn->close();
     
     sendJSON([
@@ -248,7 +294,8 @@ try {
             'bookingReference' => $updatedBooking['booking_reference'],
             'status' => $updatedBooking['status'],
             'paymentStatus' => $updatedBooking['payment_status'],
-            'emailsSent' => $emailsSent
+            'emailsSent' => $emailsSent,
+            'invoiceSent' => $invoiceSent
         ]
     ]);
     

@@ -36,30 +36,40 @@ try {
     
     $conn = getDB();
     
-    // Fetch the specific tour
-    $sql = "SELECT 
-                id,
-                title,
-                slug,
-                image_url,
-                short_description,
-                description,
-                location,
-                country,
-                region,
-                next_date,
-                duration_days,
-                price,
-                deposit_price,
-                currency,
-                difficulty,
-                available_spots,
-                max_capacity,
-                status,
-                created_at,
-                updated_at
-            FROM tours 
-            WHERE id = ? AND status = 'active' AND deleted_at IS NULL
+    // Fetch the specific tour (with assigned guide, if any)
+    $sql = "SELECT
+                t.id,
+                t.title,
+                t.slug,
+                t.image_url,
+                t.short_description,
+                t.description,
+                t.location,
+                t.country,
+                t.region,
+                t.guide_id,
+                t.next_date,
+                t.duration_days,
+                t.price,
+                t.deposit_price,
+                t.currency,
+                t.difficulty,
+                t.available_spots,
+                t.max_capacity,
+                t.status,
+                t.seo_title,
+                t.seo_description,
+                t.seo_keywords,
+                t.created_at,
+                t.updated_at,
+                g.name AS guide_name,
+                g.title AS guide_title,
+                g.bio AS guide_bio,
+                g.photo_url AS guide_photo_url,
+                g.languages AS guide_languages
+            FROM tours t
+            LEFT JOIN guides g ON g.id = t.guide_id AND g.deleted_at IS NULL
+            WHERE t.id = ? AND t.status = 'active' AND t.deleted_at IS NULL
             LIMIT 1";
     
     $stmt = $conn->prepare($sql);
@@ -99,6 +109,18 @@ try {
         'availableSpots' => (int) $tour['available_spots'],
         'maxCapacity' => (int) $tour['max_capacity'],
         'status' => $tour['status'],
+        'seoTitle' => $tour['seo_title'],
+        'seoDescription' => $tour['seo_description'],
+        'seoKeywords' => $tour['seo_keywords'] ? explode(',', $tour['seo_keywords']) : [],
+        'guideId' => $tour['guide_id'] !== null ? (string) $tour['guide_id'] : null,
+        'guide' => $tour['guide_id'] !== null && $tour['guide_name'] !== null ? [
+            'id' => (string) $tour['guide_id'],
+            'name' => $tour['guide_name'],
+            'title' => $tour['guide_title'],
+            'bio' => $tour['guide_bio'],
+            'photoUrl' => $tour['guide_photo_url'],
+            'languages' => $tour['guide_languages'] ? explode(',', $tour['guide_languages']) : []
+        ] : null,
         'createdAt' => $tour['created_at'],
         'updatedAt' => $tour['updated_at']
     ];

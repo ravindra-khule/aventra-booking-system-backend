@@ -25,6 +25,10 @@ $__notifierPath = __DIR__ . '/../../lib/BookingNotifier.php';
 if (is_file($__notifierPath)) {
     require_once $__notifierPath;
 }
+$__invoicePath = __DIR__ . '/../../lib/InvoiceService.php';
+if (is_file($__invoicePath)) {
+    require_once $__invoicePath;
+}
 
 try {
     // Only allow POST requests
@@ -349,7 +353,26 @@ try {
                 }
             }
         }
-        
+
+        // When payment is already recorded at booking time (advance deposit
+        // -> 'partial', or full payment -> 'paid'), auto-generate the invoice
+        // and email it to the customer (when allowed by Notification settings:
+        // invoice_email_enabled / invoice_partial_enabled / disabled_events).
+        // Best-effort - never breaks creation.
+        $invoiceSent = false;
+        if (function_exists('sendInvoiceForBooking') && in_array($paymentStatus, ['partial', 'paid'], true)) {
+            try {
+                if (!function_exists('invoiceAutoSendAllowed') || invoiceAutoSendAllowed($conn, $paymentStatus)) {
+                    $invResult = sendInvoiceForBooking($conn, $bookingId, null, $paymentStatus);
+                    $invoiceSent = !empty($invResult['success']);
+                }
+            } catch (Throwable $e) {
+                if (function_exists('debugLog')) {
+                    debugLog('INVOICE_AUTO_SEND_FAILED', ['booking' => $bookingId, 'error' => $e->getMessage()]);
+                }
+            }
+        }
+
         $conn->close();
         
         sendJSON([
@@ -358,6 +381,7 @@ try {
             'data' => [
                 'id' => (string) $bookingId,
                 'emailsSent' => $emailsSent,
+                'invoiceSent' => $invoiceSent,
                 'bookingReference' => $bookingReference,
                 'tourId' => (string) $tourId,
                 'customerId' => (string) $customerId,

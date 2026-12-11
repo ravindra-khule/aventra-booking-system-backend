@@ -50,6 +50,23 @@ services:
       timeout: 10s
       retries: 3
 
+  # LibreTranslate - self-hosted machine translation (auto-translate feature)
+  # Used by Admin > Settings > Languages to auto-translate new languages.
+  # LT_LOAD_ONLY limits which language models are downloaded - extend it if
+  # you enable languages outside this set.
+  libretranslate:
+    image: libretranslate/libretranslate:latest
+    container_name: aventra-translate
+    restart: unless-stopped
+    environment:
+      LT_LOAD_ONLY: en,sv,es,fr,de,it,pt,nl,no,da,fi,pl
+    ports:
+      - "5000:5000"
+    volumes:
+      - lt_models:/home/libretranslate/.local
+    networks:
+      - aventra-network
+
   # React Frontend
   frontend:
     build:
@@ -71,6 +88,8 @@ services:
 
 volumes:
   mysql_data:
+    driver: local
+  lt_models:
     driver: local
 
 networks:
